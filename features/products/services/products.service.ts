@@ -82,6 +82,7 @@ interface ApiProduct {
   variants: ApiProductVariant[];
   collectionIds: string[];
   styleIds?: string[] | null;
+  styles?: string[] | null;
   createdAt: string;
   sku?: string;
   totalStock?: number;
@@ -257,13 +258,16 @@ function adaptProduct(p: ApiProduct): Product {
     }),
     collectionIds: p.collectionIds,
     styleIds: p.styleIds ?? [],
-    styles: [
-      ...new Set(
-        p.variants
-          .map((v) => v.styleName)
-          .filter((name): name is string => Boolean(name && name.trim()))
-      ),
-    ],
+    styles:
+      Array.isArray(p.styles) && p.styles.length > 0
+        ? p.styles
+        : [
+            ...new Set(
+              p.variants
+                .map((v) => v.styleName)
+                .filter((name): name is string => Boolean(name && name.trim()))
+            ),
+          ],
     featuredHome: p.featuredHome,
     featuredHomeOrder: p.featuredHomeOrder ?? null,
     allowCustomization: p.allowCustomization,

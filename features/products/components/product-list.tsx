@@ -114,7 +114,7 @@ export function ProductList() {
       setProducts((prev) => prev.map((p) => (p.id === product.id ? updated : p)));
       toast.success(
         nextFeatured
-          ? `Producto añadido a los 4 destacados del Home (Posición #${updated.featuredHomeOrder ?? 1})`
+          ? `Producto añadido a los 8 destacados del Home (Posición #${updated.featuredHomeOrder ?? 1})`
           : "Producto quitado de los destacados del Home"
       );
     } catch (error: any) {

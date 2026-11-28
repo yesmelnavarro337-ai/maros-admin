@@ -16,7 +16,7 @@ export { PROMO_DISCOUNT_PERCENT } from "@/features/promotions/black-days";
  * 6. Pantalón - Camisa manga larga (Mujer) -> $135.000 COP
  * 7. Pantalón - Camisa manga larga (Hombre) -> $140.000 COP
  * 8. Short - Camiseta (Hombre / Mujer) -> $70.000 COP
- * 9. Pantalón - Camiseta (Hombre / Mujer) -> $85.000 COP
+ * 9. Pantalón - Camiseta (Hombre / Mujer) -> $75.000 COP
  */
 
 export interface FixedStyleOption {
@@ -34,7 +34,7 @@ export const FIXED_STYLES: FixedStyleOption[] = [
   { name: "Pantalón - Camisa manga larga (Mujer)", price: 135000 },
   { name: "Pantalón - Camisa manga larga (Hombre)", price: 140000 },
   { name: "Short - Camiseta (Hombre / Mujer)", price: 70000 },
-  { name: "Pantalón - Camiseta (Hombre / Mujer)", price: 85000 },
+  { name: "Pantalón - Camiseta (Hombre / Mujer)", price: 75000 },
 ];
 
 /* ─────────────────────────── Línea "Pijamas de Niños" ─────────────────────────── */
@@ -344,7 +344,7 @@ export function calculateAutomaticBasePrice(
   // Reglas por palabras clave de Estilo
   if (styleText.includes("camiseta")) {
     if (styleText.includes("short")) return 70000;
-    if (styleText.includes("pantalon") || styleText.includes("pantalón")) return 85000;
+    if (styleText.includes("pantalon") || styleText.includes("pantalón")) return 75000;
   }
 
   if (styleText.includes("pantalón") || styleText.includes("pantalon")) {

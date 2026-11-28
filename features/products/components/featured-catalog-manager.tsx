@@ -146,6 +146,7 @@ export function FeaturedCatalogManager() {
         </div>
 
         <Button
+          type="button"
           onClick={handleSave}
           disabled={!dirty || saving || selectedIds.length === 0}
           className="bg-[#5C5232] text-white hover:bg-[#4A4228] font-medium text-xs rounded-xl h-10 px-4"
@@ -208,30 +209,42 @@ export function FeaturedCatalogManager() {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <Button
+                        type="button"
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         disabled={index === 0}
-                        onClick={() => move(index, -1)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          move(index, -1);
+                        }}
                         title="Subir"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </Button>
                       <Button
+                        type="button"
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         disabled={index === selected.length - 1}
-                        onClick={() => move(index, 1)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          move(index, 1);
+                        }}
                         title="Bajar"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </Button>
                       <Button
+                        type="button"
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7 text-muted-foreground hover:text-rose-600"
-                        onClick={() => remove(index)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          remove(index);
+                        }}
                         title="Quitar"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -267,8 +280,12 @@ export function FeaturedCatalogManager() {
               ) : (
                 available.map((product) => (
                   <button
+                    type="button"
                     key={product.id}
-                    onClick={() => toggle(product.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      toggle(product.id);
+                    }}
                     className="w-full flex items-center gap-3 rounded-lg border border-border/60 bg-card p-2 text-left hover:border-[#8C7A4A]/50 hover:bg-muted/40 transition-colors group"
                   >
                     <span className="relative h-11 w-11 rounded-md bg-muted/60 overflow-hidden shrink-0">

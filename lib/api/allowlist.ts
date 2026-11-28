@@ -1,6 +1,6 @@
 const GUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-type Method = "GET" | "POST" | "PUT" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
 interface AllowedRoute {
   method: Method;
@@ -18,6 +18,7 @@ export const ALLOWED_ROUTES: AllowedRoute[] = [
   { method: "POST", pattern: /^Products(\?.*)?$/ },
   { method: "POST", pattern: /^Products\/.*$/ },
   { method: "PUT", pattern: /^Products\/.*$/ },
+  { method: "PATCH", pattern: /^Products\/.*$/ },
   { method: "DELETE", pattern: /^Products\/.*$/ },
   { method: "GET", pattern: /^Categories(\?.*)?$/ },
   { method: "GET", pattern: /^Categories\/.*$/ },

@@ -29,7 +29,7 @@ import {
 } from "../services/products.service";
 import type { Product } from "../types";
 
-const MAX_FEATURED = 4;
+const MAX_FEATURED = 8;
 
 export function FeaturedHomeManager() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -127,8 +127,8 @@ export function FeaturedHomeManager() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64 rounded-lg" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-56 rounded-xl" />
           ))}
         </div>
@@ -151,10 +151,10 @@ export function FeaturedHomeManager() {
           </div>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#34351F] flex items-center gap-2">
             <Home className="h-6 w-6 text-[#8C7A3E]" />
-            Vitrina del Home (4 Destacados)
+            Vitrina del Home (8 Destacados)
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Selecciona y ordena los exactamente {MAX_FEATURED} productos que se mostrarán en la
+            Selecciona y ordena los hasta {MAX_FEATURED} productos que se mostrarán en la
             sección principal de la página de inicio.
           </p>
         </div>
@@ -173,6 +173,7 @@ export function FeaturedHomeManager() {
           </div>
 
           <Button
+            type="button"
             onClick={handleSave}
             disabled={saving || !dirty}
             className="bg-[#34351F] hover:bg-[#34351F]/90 text-white gap-2 font-medium"
@@ -183,11 +184,11 @@ export function FeaturedHomeManager() {
         </div>
       </div>
 
-      {/* Grid de los 4 slots de la vitrina */}
+      {/* Grid de los 8 slots de la vitrina */}
       <div className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 text-[#8C7A3E]" />
-          Orden de aparición en el Home (1 a 4)
+          Orden de aparición en el Home (1 a 8)
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -227,10 +228,14 @@ export function FeaturedHomeManager() {
                 <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">
                   {slotIndex > 0 && (
                     <Button
+                      type="button"
                       size="icon"
                       variant="secondary"
                       className="h-7 w-7 rounded-full bg-white/90 hover:bg-white shadow-xs"
-                      onClick={() => move(slotIndex, -1)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        move(slotIndex, -1);
+                      }}
                       title="Mover hacia la izquierda / antes"
                     >
                       <ArrowUp className="h-3.5 w-3.5 rotate-[-90deg] lg:rotate-0" />
@@ -238,20 +243,28 @@ export function FeaturedHomeManager() {
                   )}
                   {slotIndex < selected.length - 1 && (
                     <Button
+                      type="button"
                       size="icon"
                       variant="secondary"
                       className="h-7 w-7 rounded-full bg-white/90 hover:bg-white shadow-xs"
-                      onClick={() => move(slotIndex, 1)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        move(slotIndex, 1);
+                      }}
                       title="Mover hacia la derecha / después"
                     >
                       <ArrowDown className="h-3.5 w-3.5 rotate-[-90deg] lg:rotate-0" />
                     </Button>
                   )}
                   <Button
+                    type="button"
                     size="icon"
                     variant="destructive"
                     className="h-7 w-7 rounded-full shadow-xs"
-                    onClick={() => remove(slotIndex)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      remove(slotIndex);
+                    }}
                     title="Quitar del Home"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -292,7 +305,7 @@ export function FeaturedHomeManager() {
           <div>
             <h2 className="text-sm font-bold text-foreground">Catálogo de productos activos</h2>
             <p className="text-xs text-muted-foreground">
-              Haz clic en "Destacar en Home" para agregarlo a uno de los 4 espacios de la vitrina.
+              Haz clic en "Destacar en Home" para agregarlo a uno de los 8 espacios de la vitrina.
             </p>
           </div>
 
@@ -336,9 +349,13 @@ export function FeaturedHomeManager() {
                 </div>
 
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => toggle(product.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    toggle(product.id);
+                  }}
                   disabled={isFull}
                   className="mt-2.5 h-7 text-[11px] font-semibold gap-1 border-[#34351F]/30 hover:bg-[#34351F] hover:text-white"
                 >
