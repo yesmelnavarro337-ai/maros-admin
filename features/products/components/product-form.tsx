@@ -23,7 +23,7 @@ import { ProductConfigSubmodule } from "./product-config-submodule";
 import { ProductSeoSubmodule } from "./product-seo-submodule";
 import { ApiError } from "@/lib/api/errors";
 import { generateUniqueSku } from "../utils/sku-generator";
-import { calculateAutomaticBasePrice, getSizeLineMode } from "../utils/price-calculator";
+import { calculateAutomaticBasePrice, getSizeLineMode, getStyleExactPrice } from "../utils/price-calculator";
 import {
   getAvailableSizesByStyle,
   isInfantilStyleName,
@@ -147,6 +147,40 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
     [selectedCategoryNames]
   );
 
+  // Precios por estilo específicos de esta pijama (inicializados desde styleDetails guardado
+  // o desde el precio por defecto en código si aún no tiene modificación personalizada).
+  const [stylePrices, setStylePrices] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const sd of initialData?.styleDetails ?? []) {
+      const effective = sd.price != null && sd.price > 0 ? sd.price : getStyleExactPrice(sd.name);
+      if (effective != null && effective > 0) {
+        map[sd.name] = effective;
+      }
+    }
+    for (const st of initialData?.styles ?? []) {
+      if (!(st in map)) {
+        const def = getStyleExactPrice(st);
+        if (def != null && def > 0) map[st] = def;
+      }
+    }
+    return map;
+  });
+
+  const handleStylePriceChange = (styleName: string, price: number | null) => {
+    setStylePrices((prev) => {
+      if (price === null) {
+        const def = getStyleExactPrice(styleName);
+        if (def != null && def > 0) {
+          return { ...prev, [styleName]: def };
+        }
+        const copy = { ...prev };
+        delete copy[styleName];
+        return copy;
+      }
+      return { ...prev, [styleName]: price };
+    });
+  };
+
   // Variant Matrix
   const {
     sizes,
@@ -180,8 +214,35 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
     basePrice,
     sizeLineMode,
     // Contexto para el motor de SKUs determinista: [CAT]-[PROD]-[EST]-[COL]-[TAL]
-    { categoryName: selectedCategoryNames[0], productName: name }
+    { categoryName: selectedCategoryNames[0], productName: name },
+    stylePrices
   );
+
+  const handleAddStyle = (styleName: string) => {
+    setStylePrices((prev) => {
+      if (styleName in prev && prev[styleName] > 0) return prev;
+      const def = getStyleExactPrice(styleName);
+      if (def != null && def > 0) {
+        return { ...prev, [styleName]: def };
+      }
+      return prev;
+    });
+    addStyle(styleName);
+  };
+
+  const handleSetAllStyles = (newStyles: string[]) => {
+    setStylePrices((prev) => {
+      const next = { ...prev };
+      for (const st of newStyles) {
+        if (!(st in next) || next[st] <= 0) {
+          const def = getStyleExactPrice(st);
+          if (def != null && def > 0) next[st] = def;
+        }
+      }
+      return next;
+    });
+    setAllStyles(newStyles);
+  };
 
   /**
    * Catálogo de tallas según el estilo seleccionado y el modo de línea.
@@ -369,6 +430,25 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
         })(),
         collectionIds,
         styleIds: styleNamesToIds(styles, styleCatalog),
+        stylePrices: styles
+          .map((stName) => {
+            const found = styleCatalog.find(
+              (c) => c.name.trim().toLowerCase() === stName.trim().toLowerCase()
+            );
+            if (!found) return null;
+            const custom = stylePrices[stName];
+            const def = getStyleExactPrice(stName);
+            const effective = custom != null && custom > 0 ? custom : null;
+            // Si coincide exactamente con el precio por defecto en código, guardamos null
+            // o el valor personalizado si fue modificado para esta pijama.
+            const priceToSave =
+              effective != null && (def == null || effective !== def) ? effective : null;
+            return {
+              styleId: found.id,
+              price: priceToSave,
+            };
+          })
+          .filter((entry): entry is { styleId: string; price: number | null } => entry !== null),
       };
 
       if (mode === "create") {
@@ -547,6 +627,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             sizes={sizes}
             colors={colors}
             styles={styles}
+            stylePrices={stylePrices}
             materials={materials}
             variants={variants}
             basePrice={basePrice}
@@ -556,9 +637,10 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             onRemoveSize={removeSize}
             onAddColor={addColor}
             onRemoveColor={removeColor}
-            onAddStyle={addStyle}
+            onAddStyle={handleAddStyle}
             onRemoveStyle={removeStyle}
-            onSetStyles={setAllStyles}
+            onSetStyles={handleSetAllStyles}
+            onStylePriceChange={handleStylePriceChange}
             onAddMaterial={addMaterial}
             onRemoveMaterial={removeMaterial}
             onUpdateVariant={updateVariant}

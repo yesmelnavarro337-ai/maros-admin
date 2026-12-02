@@ -37,6 +37,7 @@ interface ProductVariantsSubmoduleProps {
   sizes: string[];
   colors: ProductColor[];
   styles?: string[];
+  stylePrices?: Record<string, number>;
   materials?: string[];
   variants: ProductVariant[];
   basePrice: number;
@@ -50,6 +51,7 @@ interface ProductVariantsSubmoduleProps {
   onAddStyle?: (style: string) => void;
   onRemoveStyle?: (style: string) => void;
   onSetStyles?: (styles: string[]) => void;
+  onStylePriceChange?: (styleName: string, price: number | null) => void;
   onAddMaterial?: (material: string) => void;
   onRemoveMaterial?: (material: string) => void;
   onUpdateVariant: (id: string, patch: Partial<ProductVariant>) => void;
@@ -62,6 +64,7 @@ export function ProductVariantsSubmodule({
   sizes,
   colors,
   styles = [],
+  stylePrices = {},
   materials = [],
   variants,
   basePrice,
@@ -74,6 +77,7 @@ export function ProductVariantsSubmodule({
   onAddStyle,
   onRemoveStyle,
   onSetStyles,
+  onStylePriceChange,
   onAddMaterial,
   onRemoveMaterial,
   onUpdateVariant,
@@ -207,6 +211,7 @@ export function ProductVariantsSubmodule({
               sizes={sizes}
               colors={colors}
               styles={styles}
+              stylePrices={stylePrices}
               materials={materials}
               sizeLineMode={sizeLineMode}
               availableSizes={sizeCatalog}
@@ -217,6 +222,7 @@ export function ProductVariantsSubmodule({
               onAddStyle={onAddStyle}
               onRemoveStyle={onRemoveStyle}
               onSetStyles={onSetStyles}
+              onStylePriceChange={onStylePriceChange}
               onAddMaterial={onAddMaterial}
               onRemoveMaterial={onRemoveMaterial}
             />
@@ -516,8 +522,9 @@ export function ProductVariantsSubmodule({
                                 ? isInfantilStyleName(v.styleName)
                                 : false;
                               const surcharge = getSizeSurcharge(v.size, isInfantilSize);
-                              const modelBase = getStyleExactPrice(v.styleName) ?? (basePrice > 0 ? basePrice : 0);
-                              const computedPrice = v.price ?? (modelBase > 0 ? modelBase + surcharge : (basePrice > 0 ? basePrice + surcharge : basePrice));
+                              const customStyleBase = v.styleName && stylePrices[v.styleName] > 0 ? stylePrices[v.styleName] : undefined;
+                              const modelBase = customStyleBase ?? getStyleExactPrice(v.styleName) ?? (basePrice > 0 ? basePrice : 0);
+                              const computedPrice = modelBase > 0 ? modelBase + surcharge : (v.price ?? (basePrice > 0 ? basePrice + surcharge : basePrice));
 
                               return (
                                 <>

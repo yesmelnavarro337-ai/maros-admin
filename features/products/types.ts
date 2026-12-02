@@ -1,4 +1,4 @@
-﻿import type { SeoData } from "@/types/seo";
+import type { SeoData } from "@/types/seo";
 
 export type ProductStatus = "activo" | "borrador" | "archivado";
 export type ProductDisplayStatus = "Activo" | "Stock bajo" | "Sin stock" | "Borrador" | "Archivado";
@@ -50,6 +50,17 @@ export interface CategoryPriceEntry {
   surchargeReason?: string | null;
 }
 
+export interface StylePriceEntry {
+  styleId: string;
+  price?: number | null;
+}
+
+export interface ProductStyleDetail {
+  styleId: string;
+  name: string;
+  price?: number | null;
+}
+
 export interface ProductCategorySummary {
   id: string;
   name: string;
@@ -83,6 +94,7 @@ export interface Product {
   colors: ProductColor[];
   styles?: string[];
   styleIds?: string[];
+  styleDetails?: ProductStyleDetail[];
   materials?: string[];
   variants: ProductVariant[];
   collectionIds: string[];

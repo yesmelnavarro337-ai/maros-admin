@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, Plus, Sparkles, Lock, CheckSquare } from "lucide-react";
+import { X, Plus, Sparkles, Lock, CheckSquare, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -15,13 +15,14 @@ import {
 } from "@/components/ui/select";
 import type { ProductColor } from "../types";
 import { getColorPreviewStyle } from "../utils/color-helper";
-import { FIXED_STYLES, INFANTIL_STYLES, type SizeLineMode } from "../utils/price-calculator";
+import { FIXED_STYLES, INFANTIL_STYLES, getStyleExactPrice, type SizeLineMode } from "../utils/price-calculator";
 import { ADULT_SIZES, INFANT_SIZES } from "../utils/size-helpers";
 
 interface SizesColorsEditorProps {
   sizes: string[];
   colors: ProductColor[];
   styles?: string[];
+  stylePrices?: Record<string, number>;
   materials?: string[];
   /**
    * Línea del producto según las categorías seleccionadas:
@@ -39,6 +40,7 @@ interface SizesColorsEditorProps {
   onAddStyle?: (style: string) => void;
   onRemoveStyle?: (style: string) => void;
   onSetStyles?: (styles: string[]) => void;
+  onStylePriceChange?: (styleName: string, price: number | null) => void;
   onAddMaterial?: (material: string) => void;
   onRemoveMaterial?: (material: string) => void;
 }
@@ -47,6 +49,7 @@ export function SizesColorsEditor({
   sizes,
   colors,
   styles = [],
+  stylePrices = {},
   materials = [],
   sizeLineMode = "adulto",
   availableSizes,
@@ -57,6 +60,7 @@ export function SizesColorsEditor({
   onAddStyle,
   onRemoveStyle,
   onSetStyles,
+  onStylePriceChange,
   onAddMaterial,
   onRemoveMaterial,
 }: SizesColorsEditorProps) {
@@ -317,30 +321,93 @@ export function SizesColorsEditor({
           )}
         </div>
         <p className="text-xs text-muted-foreground mb-3">
-          Selecciona únicamente uno o varios de los 9 modelos oficiales de Maro's Pijamas con precios fijos inmutables.
+          Selecciona los estilos disponibles para esta pijama. Se cargará automáticamente el precio por defecto del estilo, y puedes ajustarlo de forma independiente para esta pijama sin afectar a las demás.
         </p>
 
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="flex flex-col gap-2 mb-3">
           {styles.length === 0 ? (
             <span className="text-xs text-muted-foreground italic">No hay estilos seleccionados de la lista fija</span>
           ) : (
-            styles.map((style) => (
-              <span
-                key={style}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#555829]/10 border border-[#555829]/30 px-2.5 py-1 text-xs font-semibold text-[#555829]"
-              >
-                {style}
-                {onRemoveStyle && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveStyle(style)}
-                    className="text-muted-foreground hover:text-rose-600 transition-colors"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </span>
-            ))
+            styles.map((style) => {
+              const defaultPrice = getStyleExactPrice(style);
+              const hasEntry = Object.prototype.hasOwnProperty.call(stylePrices, style);
+              const rawPrice = hasEntry ? stylePrices[style] : (defaultPrice ?? 0);
+              const isCustomized = defaultPrice != null && rawPrice > 0 && rawPrice !== defaultPrice;
+
+              return (
+                <div
+                  key={style}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF9F5] border border-[#EBE9DF] px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-[#34351f] truncate">{style}</span>
+                    {isCustomized ? (
+                      <span className="inline-flex items-center rounded bg-amber-100/90 text-amber-900 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                        Personalizado
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded bg-[#555829]/10 text-[#555829] px-1.5 py-0.5 text-[10px] font-medium">
+                        Por defecto
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      <span className="text-muted-foreground font-medium">$</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        step={500}
+                        aria-label={`Precio para ${style}`}
+                        value={rawPrice > 0 ? rawPrice : ""}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            onStylePriceChange?.(style, 0);
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          if (!Number.isNaN(parsed) && parsed >= 0) {
+                            onStylePriceChange?.(style, parsed);
+                          }
+                        }}
+                        onBlur={() => {
+                          if (!rawPrice || rawPrice <= 0) {
+                            onStylePriceChange?.(style, null);
+                          }
+                        }}
+                        className="h-7 w-28 text-xs bg-white border-[#EBE9DF] font-semibold text-[#34351f]"
+                      />
+                      <span className="text-[11px] text-muted-foreground">COP</span>
+                    </div>
+
+                    {isCustomized && onStylePriceChange && (
+                      <button
+                        type="button"
+                        onClick={() => onStylePriceChange(style, null)}
+                        title={`Restaurar precio por defecto ($${defaultPrice.toLocaleString("es-CO")} COP)`}
+                        className="inline-flex items-center gap-1 text-[11px] text-[#555829] hover:text-[#34351f] underline-offset-2 hover:underline px-1"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Restaurar
+                      </button>
+                    )}
+
+                    {onRemoveStyle && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveStyle(style)}
+                        aria-label={`Quitar estilo ${style}`}
+                        className="text-muted-foreground hover:text-rose-600 transition-colors p-1"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
 

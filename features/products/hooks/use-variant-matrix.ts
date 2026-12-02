@@ -12,6 +12,18 @@ export interface SkuContext {
   productName?: string;
 }
 
+function resolveStyleBasePrice(
+  styleName: string | null | undefined,
+  stylePrices: Record<string, number>,
+  fallbackBasePrice: number
+): number {
+  if (styleName) {
+    const custom = stylePrices[styleName];
+    if (custom != null && custom > 0) return custom;
+  }
+  return getStyleExactPrice(styleName) ?? (fallbackBasePrice > 0 ? fallbackBasePrice : 0);
+}
+
 function regenerateVariants(
   sizes: string[],
   colors: ProductColor[],
@@ -20,7 +32,8 @@ function regenerateVariants(
   existing: ProductVariant[],
   basePrice: number = 0,
   sizeLineMode: SizeLineMode = "adulto",
-  skuContext: SkuContext = {}
+  skuContext: SkuContext = {},
+  stylePrices: Record<string, number> = {}
 ): ProductVariant[] {
   const styleList = styles.length > 0 ? styles : [undefined];
   const materialList = materials.length > 0 ? materials : [undefined];
@@ -47,7 +60,7 @@ function regenerateVariants(
             ? isInfantilStyleName(styleName)
             : false;
           const surcharge = getSizeSurcharge(size, isInfantilSize);
-          const modelBase = getStyleExactPrice(styleName) ?? (basePrice > 0 ? basePrice : 0);
+          const modelBase = resolveStyleBasePrice(styleName, stylePrices, basePrice);
           const sizedPrice = modelBase > 0 ? modelBase + surcharge : (surcharge > 0 && basePrice > 0 ? basePrice + surcharge : undefined);
 
           if (found) {
@@ -99,7 +112,8 @@ export function useVariantMatrix(
   initialMaterials: string[] = [],
   basePrice: number = 0,
   sizeLineMode: SizeLineMode = "adulto",
-  skuContext: SkuContext = {}
+  skuContext: SkuContext = {},
+  stylePrices: Record<string, number> = {}
 ) {
   const [sizes, setSizes] = useState<string[]>(() =>
     Array.from(new Set(initialSizes.map((s) => (s.trim().toUpperCase() === "XXL" ? "2XL" : s.trim()))))
@@ -143,7 +157,7 @@ export function useVariantMatrix(
         ? isInfantilStyleName(styleName)
         : false;
       const surcharge = getSizeSurcharge(size, isInfantilSize);
-      const modelBase = getStyleExactPrice(styleName) ?? (basePrice > 0 ? basePrice : 0);
+      const modelBase = resolveStyleBasePrice(styleName, stylePrices, basePrice);
       if (modelBase > 0) return modelBase + surcharge;
       if (price != null && price > 0) return price;
       return surcharge > 0 && basePrice > 0 ? basePrice + surcharge : undefined;
@@ -170,7 +184,8 @@ export function useVariantMatrix(
       [],
       basePrice,
       sizeLineMode,
-      skuContext
+      skuContext,
+      stylePrices
     );
   });
 
@@ -182,8 +197,8 @@ export function useVariantMatrix(
     variantsRef.current = variants;
   });
 
-  // Cuando cambia el precio base, la línea o los estilos se reajustan las variantes
-  // acorde al modelo oficial seleccionado y los recargos por talla.
+  // Cuando cambia el precio base, los precios por estilo, la línea o los estilos se reajustan
+  // las variantes acorde al precio vigente de cada estilo y los recargos por talla.
   useEffect(() => {
     setVariants((prev) =>
       prev.map((v) => {
@@ -194,7 +209,7 @@ export function useVariantMatrix(
           ? isInfantilStyleName(styleForVariant)
           : false;
         const surcharge = getSizeSurcharge(v.size, isInfantilSize);
-        const modelBase = getStyleExactPrice(styleForVariant) ?? (basePrice > 0 ? basePrice : 0);
+        const modelBase = resolveStyleBasePrice(styleForVariant, stylePrices, basePrice);
         if (modelBase > 0) {
           return {
             ...v,
@@ -210,7 +225,7 @@ export function useVariantMatrix(
         return v;
       })
     );
-  }, [basePrice, sizeLineMode, styles, isInfantil]);
+  }, [basePrice, sizeLineMode, styles, isInfantil, stylePrices]);
 
   const addSize = useCallback(
     (size: string) => {
@@ -218,22 +233,22 @@ export function useVariantMatrix(
         const normalized = size.trim().toUpperCase() === "XXL" ? "2XL" : size.trim();
         if (prev.includes(normalized)) return prev;
         const next = [...prev, normalized];
-        setVariants((v) => regenerateVariants(next, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(next, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [colors, styles, materials, basePrice, sizeLineMode]
+    [colors, styles, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const removeSize = useCallback(
     (size: string) => {
       setSizes((prev) => {
         const next = prev.filter((s) => s !== size);
-        setVariants((v) => regenerateVariants(next, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(next, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [colors, styles, materials, basePrice, sizeLineMode]
+    [colors, styles, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   /**
@@ -245,11 +260,11 @@ export function useVariantMatrix(
     (next: string[]) => {
       setSizes(() => {
         const deduped = Array.from(new Set(next));
-        setVariants((v) => regenerateVariants(deduped, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(deduped, colors, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return deduped;
       });
     },
-    [colors, styles, materials, basePrice, sizeLineMode]
+    [colors, styles, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const addColor = useCallback(
@@ -263,22 +278,22 @@ export function useVariantMatrix(
           isCombined: Boolean(color.isCombined),
         };
         const next = [...prev, normalizedColor];
-        setVariants((v) => regenerateVariants(sizes, next, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, next, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, styles, materials, basePrice, sizeLineMode]
+    [sizes, styles, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const removeColor = useCallback(
     (colorName: string) => {
       setColors((prev) => {
         const next = prev.filter((c) => c.name !== colorName);
-        setVariants((v) => regenerateVariants(sizes, next, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, next, styles, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, styles, materials, basePrice, sizeLineMode]
+    [sizes, styles, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const addStyle = useCallback(
@@ -286,22 +301,22 @@ export function useVariantMatrix(
       setStyles((prev) => {
         if (prev.includes(styleName)) return prev;
         const next = [...prev, styleName];
-        setVariants((v) => regenerateVariants(sizes, colors, next, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, colors, next, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, colors, materials, basePrice, sizeLineMode]
+    [sizes, colors, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const removeStyle = useCallback(
     (styleName: string) => {
       setStyles((prev) => {
         const next = prev.filter((s) => s !== styleName);
-        setVariants((v) => regenerateVariants(sizes, colors, next, materials, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, colors, next, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, colors, materials, basePrice, sizeLineMode]
+    [sizes, colors, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   /**
@@ -313,12 +328,12 @@ export function useVariantMatrix(
       setStyles(() => {
         const deduped = Array.from(new Set(newStyles));
         setVariants((v) =>
-          regenerateVariants(sizes, colors, deduped, materials, v, basePrice, sizeLineMode, skuContextRef.current)
+          regenerateVariants(sizes, colors, deduped, materials, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices)
         );
         return deduped;
       });
     },
-    [sizes, colors, materials, basePrice, sizeLineMode]
+    [sizes, colors, materials, basePrice, sizeLineMode, stylePrices]
   );
 
   const addMaterial = useCallback(
@@ -326,22 +341,22 @@ export function useVariantMatrix(
       setMaterials((prev) => {
         if (prev.includes(materialName)) return prev;
         const next = [...prev, materialName];
-        setVariants((v) => regenerateVariants(sizes, colors, styles, next, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, colors, styles, next, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, colors, styles, basePrice, sizeLineMode]
+    [sizes, colors, styles, basePrice, sizeLineMode, stylePrices]
   );
 
   const removeMaterial = useCallback(
     (materialName: string) => {
       setMaterials((prev) => {
         const next = prev.filter((m) => m !== materialName);
-        setVariants((v) => regenerateVariants(sizes, colors, styles, next, v, basePrice, sizeLineMode, skuContextRef.current));
+        setVariants((v) => regenerateVariants(sizes, colors, styles, next, v, basePrice, sizeLineMode, skuContextRef.current, stylePrices));
         return next;
       });
     },
-    [sizes, colors, styles, basePrice, sizeLineMode]
+    [sizes, colors, styles, basePrice, sizeLineMode, stylePrices]
   );
 
   const updateVariant = useCallback(

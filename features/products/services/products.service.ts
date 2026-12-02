@@ -11,6 +11,8 @@ import type {
   ProductImageItem,
   CategoryPriceEntry,
   ProductCategorySummary,
+  StylePriceEntry,
+  ProductStyleDetail,
 } from "../types";
 
 interface PagedResult<T> {
@@ -83,6 +85,7 @@ interface ApiProduct {
   collectionIds: string[];
   styleIds?: string[] | null;
   styles?: string[] | null;
+  styleDetails?: ProductStyleDetail[] | null;
   createdAt: string;
   sku?: string;
   totalStock?: number;
@@ -258,6 +261,7 @@ function adaptProduct(p: ApiProduct): Product {
     }),
     collectionIds: p.collectionIds,
     styleIds: p.styleIds ?? [],
+    styleDetails: p.styleDetails ?? [],
     styles:
       Array.isArray(p.styles) && p.styles.length > 0
         ? p.styles
@@ -317,6 +321,7 @@ export interface SaveProductPayload {
   }[];
   collectionIds: string[];
   styleIds?: string[];
+  stylePrices?: StylePriceEntry[];
 }
 
 function isValidGuid(val?: string | null): boolean {
@@ -375,6 +380,12 @@ function buildApiPayload(data: SaveProductPayload) {
     })),
     collectionIds: data.collectionIds,
     styleIds: (data.styleIds ?? []).filter(isValidGuid),
+    stylePrices: data.stylePrices
+      ?.filter((sp) => isValidGuid(sp.styleId))
+      .map((sp) => ({
+        styleId: sp.styleId,
+        price: sp.price != null && !isNaN(Number(sp.price)) && Number(sp.price) > 0 ? Number(sp.price) : null,
+      })),
   };
 }
 
@@ -478,6 +489,10 @@ export function toSavePayload(product: Product): SaveProductPayload {
     })),
     collectionIds: product.collectionIds,
     styleIds: product.styleIds ?? [],
+    stylePrices: product.styleDetails?.map((sd) => ({
+      styleId: sd.styleId,
+      price: sd.price ?? null,
+    })),
   };
 }
 
