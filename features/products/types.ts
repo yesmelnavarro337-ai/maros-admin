@@ -53,12 +53,16 @@ export interface CategoryPriceEntry {
 export interface StylePriceEntry {
   styleId: string;
   price?: number | null;
+  priceHombre?: number | null;
+  priceMujer?: number | null;
 }
 
 export interface ProductStyleDetail {
   styleId: string;
   name: string;
   price?: number | null;
+  priceHombre?: number | null;
+  priceMujer?: number | null;
 }
 
 export interface ProductCategorySummary {

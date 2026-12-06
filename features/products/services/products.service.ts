@@ -385,6 +385,14 @@ function buildApiPayload(data: SaveProductPayload) {
       .map((sp) => ({
         styleId: sp.styleId,
         price: sp.price != null && !isNaN(Number(sp.price)) && Number(sp.price) > 0 ? Number(sp.price) : null,
+        priceHombre:
+          sp.priceHombre != null && !isNaN(Number(sp.priceHombre)) && Number(sp.priceHombre) > 0
+            ? Number(sp.priceHombre)
+            : null,
+        priceMujer:
+          sp.priceMujer != null && !isNaN(Number(sp.priceMujer)) && Number(sp.priceMujer) > 0
+            ? Number(sp.priceMujer)
+            : null,
       })),
   };
 }
@@ -432,7 +440,7 @@ export async function createProduct(data: SaveProductPayload): Promise<Product> 
     method: "POST",
     body: buildApiPayload(data),
   });
-  revalidateWeb({ tag: "products" });
+  await revalidateWeb({ tag: "products" });
   return adaptProduct(created);
 }
 
@@ -441,13 +449,13 @@ export async function updateProduct(id: string, data: SaveProductPayload): Promi
     method: "PUT",
     body: buildApiPayload(data),
   });
-  revalidateWeb({ tag: "products" });
+  await revalidateWeb({ tag: "products" });
   return adaptProduct(updated);
 }
 
 export async function deleteProduct(id: string): Promise<void> {
   await apiFetch<void>(`Products/${id}`, { method: "DELETE" });
-  revalidateWeb({ tag: "products" });
+  await revalidateWeb({ tag: "products" });
 }
 
 export function toSavePayload(product: Product): SaveProductPayload {
@@ -492,6 +500,8 @@ export function toSavePayload(product: Product): SaveProductPayload {
     stylePrices: product.styleDetails?.map((sd) => ({
       styleId: sd.styleId,
       price: sd.price ?? null,
+      priceHombre: sd.priceHombre ?? null,
+      priceMujer: sd.priceMujer ?? null,
     })),
   };
 }
@@ -520,8 +530,7 @@ export async function saveFeaturedCatalog(productIds: string[]): Promise<Feature
     method: "PUT",
     body: { productIds },
   });
-  revalidateWeb({ tag: "featured-catalog" });
-  revalidateWeb({ path: "/catalogo" });
+  await revalidateWeb({ tag: "featured-catalog" });
   return updated;
 }
 
@@ -543,8 +552,7 @@ export async function saveFeaturedHome(productIds: string[]): Promise<FeaturedHo
     method: "PUT",
     body: { productIds },
   });
-  revalidateWeb({ tag: "featured-home" });
-  revalidateWeb({ path: "/" });
+  await revalidateWeb({ tag: "home" });
   return updated;
 }
 
@@ -557,7 +565,6 @@ export async function toggleFeaturedHome(
     method: "PATCH",
     body: { featuredHome, order: order ?? null },
   });
-  revalidateWeb({ tag: "featured-home" });
-  revalidateWeb({ path: "/" });
+  await revalidateWeb({ tag: "home" });
   return adaptProduct(updated);
 }

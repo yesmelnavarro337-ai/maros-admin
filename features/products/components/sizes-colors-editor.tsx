@@ -15,14 +15,20 @@ import {
 } from "@/components/ui/select";
 import type { ProductColor } from "../types";
 import { getColorPreviewStyle } from "../utils/color-helper";
-import { FIXED_STYLES, INFANTIL_STYLES, getStyleExactPrice, type SizeLineMode } from "../utils/price-calculator";
+import { FIXED_STYLES, INFANTIL_STYLES, getStyleExactPrice, isSharedGenderStyle, type SizeLineMode } from "../utils/price-calculator";
 import { ADULT_SIZES, INFANT_SIZES } from "../utils/size-helpers";
+
+export interface StyleGenderPriceEntry {
+  hombre?: number;
+  mujer?: number;
+}
 
 interface SizesColorsEditorProps {
   sizes: string[];
   colors: ProductColor[];
   styles?: string[];
   stylePrices?: Record<string, number>;
+  styleGenderPrices?: Record<string, StyleGenderPriceEntry>;
   materials?: string[];
   /**
    * Línea del producto según las categorías seleccionadas:
@@ -41,6 +47,7 @@ interface SizesColorsEditorProps {
   onRemoveStyle?: (style: string) => void;
   onSetStyles?: (styles: string[]) => void;
   onStylePriceChange?: (styleName: string, price: number | null) => void;
+  onStyleGenderPriceChange?: (styleName: string, gender: "hombre" | "mujer", price: number | null) => void;
   onAddMaterial?: (material: string) => void;
   onRemoveMaterial?: (material: string) => void;
 }
@@ -50,6 +57,7 @@ export function SizesColorsEditor({
   colors,
   styles = [],
   stylePrices = {},
+  styleGenderPrices = {},
   materials = [],
   sizeLineMode = "adulto",
   availableSizes,
@@ -61,6 +69,7 @@ export function SizesColorsEditor({
   onRemoveStyle,
   onSetStyles,
   onStylePriceChange,
+  onStyleGenderPriceChange,
   onAddMaterial,
   onRemoveMaterial,
 }: SizesColorsEditorProps) {
@@ -330,6 +339,131 @@ export function SizesColorsEditor({
           ) : (
             styles.map((style) => {
               const defaultPrice = getStyleExactPrice(style);
+              const isShared = isSharedGenderStyle(style) && Boolean(onStyleGenderPriceChange);
+
+              if (isShared) {
+                const entry = styleGenderPrices[style] ?? {};
+                const hasMujer = Object.prototype.hasOwnProperty.call(entry, "mujer");
+                const hasHombre = Object.prototype.hasOwnProperty.call(entry, "hombre");
+                const rawMujer = hasMujer ? (entry.mujer ?? 0) : (stylePrices[style] ?? defaultPrice ?? 0);
+                const rawHombre = hasHombre ? (entry.hombre ?? 0) : (stylePrices[style] ?? defaultPrice ?? 0);
+                const isCustomized =
+                  defaultPrice != null &&
+                  ((rawMujer > 0 && rawMujer !== defaultPrice) ||
+                    (rawHombre > 0 && rawHombre !== defaultPrice));
+
+                return (
+                  <div
+                    key={style}
+                    className="flex flex-col gap-2 rounded-lg bg-[#FAF9F5] border border-[#EBE9DF] px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-semibold text-[#34351f] truncate">{style}</span>
+                        {isCustomized ? (
+                          <span className="inline-flex items-center rounded bg-amber-100/90 text-amber-900 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                            Personalizado
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded bg-[#555829]/10 text-[#555829] px-1.5 py-0.5 text-[10px] font-medium">
+                            Por defecto
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isCustomized && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onStyleGenderPriceChange?.(style, "mujer", null);
+                              onStyleGenderPriceChange?.(style, "hombre", null);
+                            }}
+                            title={`Restaurar precios por defecto ($${defaultPrice?.toLocaleString("es-CO")} COP)`}
+                            className="inline-flex items-center gap-1 text-[11px] text-[#555829] hover:text-[#34351f] underline-offset-2 hover:underline px-1"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restaurar
+                          </button>
+                        )}
+                        {onRemoveStyle && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveStyle(style)}
+                            aria-label={`Quitar estilo ${style}`}
+                            className="text-muted-foreground hover:text-rose-600 transition-colors p-1"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-[#EBE9DF]/70">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-[#34351f] min-w-[44px]">Mujer:</span>
+                        <span className="text-muted-foreground font-medium">$</span>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={500}
+                          aria-label={`Precio Mujer para ${style}`}
+                          value={rawMujer > 0 ? rawMujer : ""}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              onStyleGenderPriceChange?.(style, "mujer", 0);
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isNaN(parsed) && parsed >= 0) {
+                              onStyleGenderPriceChange?.(style, "mujer", parsed);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (!rawMujer || rawMujer <= 0) {
+                              onStyleGenderPriceChange?.(style, "mujer", null);
+                            }
+                          }}
+                          className="h-7 w-28 text-xs bg-white border-[#EBE9DF] font-semibold text-[#34351f]"
+                        />
+                        <span className="text-[11px] text-muted-foreground">COP</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-[#34351f] min-w-[50px]">Hombre:</span>
+                        <span className="text-muted-foreground font-medium">$</span>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={500}
+                          aria-label={`Precio Hombre para ${style}`}
+                          value={rawHombre > 0 ? rawHombre : ""}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              onStyleGenderPriceChange?.(style, "hombre", 0);
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isNaN(parsed) && parsed >= 0) {
+                              onStyleGenderPriceChange?.(style, "hombre", parsed);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (!rawHombre || rawHombre <= 0) {
+                              onStyleGenderPriceChange?.(style, "hombre", null);
+                            }
+                          }}
+                          className="h-7 w-28 text-xs bg-white border-[#EBE9DF] font-semibold text-[#34351f]"
+                        />
+                        <span className="text-[11px] text-muted-foreground">COP</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               const hasEntry = Object.prototype.hasOwnProperty.call(stylePrices, style);
               const rawPrice = hasEntry ? stylePrices[style] : (defaultPrice ?? 0);
               const isCustomized = defaultPrice != null && rawPrice > 0 && rawPrice !== defaultPrice;

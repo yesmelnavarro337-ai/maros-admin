@@ -238,6 +238,15 @@ export const SURCHARGE_3XL = 30000;
 /** Recargo automático para la línea infantil en tallas mayores a la 8 (> 8: 10, 12, 14, 16) */
 export const SURCHARGE_INFANTIL_YOUTH = 10000;
 
+export function isSharedGenderStyle(styleName?: string | null): boolean {
+  const key = normalizeText(styleName);
+  if (!key) return false;
+  if (key.includes("infantil") || key.includes("nino") || key.includes("bebe")) return false;
+  const hasHombre = key.includes("hombre");
+  const hasMujer = key.includes("mujer");
+  return (hasHombre && hasMujer) || (!hasHombre && !hasMujer);
+}
+
 /**
  * Recargo aplicable a una talla:
  * - Infantil (> 8): +$10.000 COP (10, 12, 14, 16)

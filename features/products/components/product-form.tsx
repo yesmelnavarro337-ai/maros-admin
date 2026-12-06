@@ -23,7 +23,7 @@ import { ProductConfigSubmodule } from "./product-config-submodule";
 import { ProductSeoSubmodule } from "./product-seo-submodule";
 import { ApiError } from "@/lib/api/errors";
 import { generateUniqueSku } from "../utils/sku-generator";
-import { calculateAutomaticBasePrice, getSizeLineMode, getStyleExactPrice } from "../utils/price-calculator";
+import { calculateAutomaticBasePrice, getSizeLineMode, getStyleExactPrice, isSharedGenderStyle } from "../utils/price-calculator";
 import {
   getAvailableSizesByStyle,
   isInfantilStyleName,
@@ -166,6 +166,21 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
     return map;
   });
 
+  const [styleGenderPrices, setStyleGenderPrices] = useState<
+    Record<string, { hombre?: number; mujer?: number }>
+  >(() => {
+    const map: Record<string, { hombre?: number; mujer?: number }> = {};
+    for (const sd of initialData?.styleDetails ?? []) {
+      if (isSharedGenderStyle(sd.name)) {
+        const def = getStyleExactPrice(sd.name);
+        const mujer = sd.priceMujer != null && sd.priceMujer > 0 ? sd.priceMujer : (sd.price != null && sd.price > 0 ? sd.price : def ?? undefined);
+        const hombre = sd.priceHombre != null && sd.priceHombre > 0 ? sd.priceHombre : (sd.price != null && sd.price > 0 ? sd.price : def ?? undefined);
+        map[sd.name] = { mujer, hombre };
+      }
+    }
+    return map;
+  });
+
   const handleStylePriceChange = (styleName: string, price: number | null) => {
     setStylePrices((prev) => {
       if (price === null) {
@@ -179,6 +194,24 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
       }
       return { ...prev, [styleName]: price };
     });
+  };
+
+  const handleStyleGenderPriceChange = (
+    styleName: string,
+    gender: "hombre" | "mujer",
+    price: number | null
+  ) => {
+    setStyleGenderPrices((prev) => {
+      const current = prev[styleName] ?? {};
+      const def = getStyleExactPrice(styleName);
+      const nextVal = price === null ? (def ?? undefined) : price;
+      const updated = { ...current, [gender]: nextVal };
+      return { ...prev, [styleName]: updated };
+    });
+    // Mantener stylePrices[styleName] sincronizado con mujer (o hombre) para el cálculo base de matriz
+    if (gender === "mujer") {
+      handleStylePriceChange(styleName, price);
+    }
   };
 
   // Variant Matrix
@@ -439,16 +472,31 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             const custom = stylePrices[stName];
             const def = getStyleExactPrice(stName);
             const effective = custom != null && custom > 0 ? custom : null;
-            // Si coincide exactamente con el precio por defecto en código, guardamos null
-            // o el valor personalizado si fue modificado para esta pijama.
+            const genderEntry = styleGenderPrices[stName];
+            const isShared = isSharedGenderStyle(stName);
+
+            const priceHombreToSave =
+              isShared && genderEntry?.hombre != null && genderEntry.hombre > 0 && (def == null || genderEntry.hombre !== def)
+                ? genderEntry.hombre
+                : null;
+            const priceMujerToSave =
+              isShared && genderEntry?.mujer != null && genderEntry.mujer > 0 && (def == null || genderEntry.mujer !== def)
+                ? genderEntry.mujer
+                : null;
+
             const priceToSave =
-              effective != null && (def == null || effective !== def) ? effective : null;
+              !isShared && effective != null && (def == null || effective !== def) ? effective : null;
             return {
               styleId: found.id,
               price: priceToSave,
+              priceHombre: priceHombreToSave,
+              priceMujer: priceMujerToSave,
             };
           })
-          .filter((entry): entry is { styleId: string; price: number | null } => entry !== null),
+          .filter(
+            (entry): entry is { styleId: string; price: number | null; priceHombre: number | null; priceMujer: number | null } =>
+              entry !== null
+          ),
       };
 
       if (mode === "create") {
@@ -628,6 +676,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             colors={colors}
             styles={styles}
             stylePrices={stylePrices}
+            styleGenderPrices={styleGenderPrices}
             materials={materials}
             variants={variants}
             basePrice={basePrice}
@@ -641,6 +690,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             onRemoveStyle={removeStyle}
             onSetStyles={handleSetAllStyles}
             onStylePriceChange={handleStylePriceChange}
+            onStyleGenderPriceChange={handleStyleGenderPriceChange}
             onAddMaterial={addMaterial}
             onRemoveMaterial={removeMaterial}
             onUpdateVariant={updateVariant}

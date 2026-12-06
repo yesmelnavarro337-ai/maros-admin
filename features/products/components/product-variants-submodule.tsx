@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SizesColorsEditor } from "./sizes-colors-editor";
+import { SizesColorsEditor, type StyleGenderPriceEntry } from "./sizes-colors-editor";
 import type { ProductVariant, ProductColor } from "../types";
 import { DEFAULT_VARIANT_STOCK } from "../types";
 import { generateUniqueSku } from "../utils/sku-generator";
@@ -38,6 +38,7 @@ interface ProductVariantsSubmoduleProps {
   colors: ProductColor[];
   styles?: string[];
   stylePrices?: Record<string, number>;
+  styleGenderPrices?: Record<string, StyleGenderPriceEntry>;
   materials?: string[];
   variants: ProductVariant[];
   basePrice: number;
@@ -52,6 +53,7 @@ interface ProductVariantsSubmoduleProps {
   onRemoveStyle?: (style: string) => void;
   onSetStyles?: (styles: string[]) => void;
   onStylePriceChange?: (styleName: string, price: number | null) => void;
+  onStyleGenderPriceChange?: (styleName: string, gender: "hombre" | "mujer", price: number | null) => void;
   onAddMaterial?: (material: string) => void;
   onRemoveMaterial?: (material: string) => void;
   onUpdateVariant: (id: string, patch: Partial<ProductVariant>) => void;
@@ -65,6 +67,7 @@ export function ProductVariantsSubmodule({
   colors,
   styles = [],
   stylePrices = {},
+  styleGenderPrices = {},
   materials = [],
   variants,
   basePrice,
@@ -78,6 +81,7 @@ export function ProductVariantsSubmodule({
   onRemoveStyle,
   onSetStyles,
   onStylePriceChange,
+  onStyleGenderPriceChange,
   onAddMaterial,
   onRemoveMaterial,
   onUpdateVariant,
@@ -212,6 +216,7 @@ export function ProductVariantsSubmodule({
               colors={colors}
               styles={styles}
               stylePrices={stylePrices}
+              styleGenderPrices={styleGenderPrices}
               materials={materials}
               sizeLineMode={sizeLineMode}
               availableSizes={sizeCatalog}
@@ -223,6 +228,7 @@ export function ProductVariantsSubmodule({
               onRemoveStyle={onRemoveStyle}
               onSetStyles={onSetStyles}
               onStylePriceChange={onStylePriceChange}
+              onStyleGenderPriceChange={onStyleGenderPriceChange}
               onAddMaterial={onAddMaterial}
               onRemoveMaterial={onRemoveMaterial}
             />
