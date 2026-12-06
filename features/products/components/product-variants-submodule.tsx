@@ -57,6 +57,7 @@ interface ProductVariantsSubmoduleProps {
   onAddMaterial?: (material: string) => void;
   onRemoveMaterial?: (material: string) => void;
   onUpdateVariant: (id: string, patch: Partial<ProductVariant>) => void;
+  onGenerateSkuForVariant?: (id: string) => void;
   onBulkUpdateStock?: (stock: number, variantIds?: string[]) => void;
   onBulkUpdateAvailability?: (isAvailable: boolean, variantIds?: string[]) => void;
   onRegenerateAllSkus?: () => void;
@@ -85,6 +86,7 @@ export function ProductVariantsSubmodule({
   onAddMaterial,
   onRemoveMaterial,
   onUpdateVariant,
+  onGenerateSkuForVariant,
   onBulkUpdateStock,
   onBulkUpdateAvailability,
   onRegenerateAllSkus,
@@ -135,6 +137,16 @@ export function ProductVariantsSubmodule({
     virtualItems.length > 0
       ? rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
       : 0;
+
+  // Detecta SKUs duplicados dentro de la matriz (case-insensitive) para alertar en tiempo real.
+  const duplicateSkuKeys = new Set<string>();
+  const seenSkus = new Set<string>();
+  for (const variant of variants) {
+    const key = variant.sku.trim().toUpperCase();
+    if (!key) continue;
+    if (seenSkus.has(key)) duplicateSkuKeys.add(key);
+    else seenSkus.add(key);
+  }
 
   const activeSelectedVariant =
     variants.find((v) => v.id === selectedVariantId) || variants[0] || null;
@@ -482,27 +494,45 @@ export function ProductVariantsSubmodule({
 
                           {/* SKU */}
                           <TableCell className="py-2 text-xs text-muted-foreground font-mono">
-                            <div className="flex items-center gap-1">
-                              <Input
-                                value={v.sku}
-                                onChange={(e) => onUpdateVariant(v.id, { sku: e.target.value })}
-                                className="h-7 text-xs bg-white border-[#EBE9DF]"
-                                onClick={(e) => e.stopPropagation()}
-                              />
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                title="Autogenerar SKU único"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onUpdateVariant(v.id, { sku: generateUniqueSku(v.size, v.colorName) });
-                                }}
-                                className="h-7 w-7 text-[#555829] hover:bg-[#FAF9F5] shrink-0"
-                              >
-                                <Sparkles className="h-3 w-3" />
-                              </Button>
-                            </div>
+                            {(() => {
+                              const isDuplicateSku = Boolean(v.sku.trim()) && duplicateSkuKeys.has(v.sku.trim().toUpperCase());
+                              return (
+                                <div className="flex flex-col gap-0.5">
+                                  <div className="flex items-center gap-1">
+                                    <Input
+                                      value={v.sku}
+                                      onChange={(e) => onUpdateVariant(v.id, { sku: e.target.value })}
+                                      className={`h-7 text-xs bg-white ${isDuplicateSku ? "border-red-500 focus-visible:ring-red-500" : "border-[#EBE9DF]"}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      title={isDuplicateSku ? "SKU duplicado en otra variante de este producto" : undefined}
+                                    />
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      title="Autogenerar SKU único"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (onGenerateSkuForVariant) {
+                                          onGenerateSkuForVariant(v.id);
+                                        } else {
+                                          const otherSkus = variants.filter((other) => other.id !== v.id).map((other) => other.sku);
+                                          onUpdateVariant(v.id, {
+                                            sku: generateUniqueSku(v.size, v.colorName, v.styleName, v.materialName, categoryContext[0] || "MP", otherSkus),
+                                          });
+                                        }
+                                      }}
+                                      className="h-7 w-7 text-[#555829] hover:bg-[#FAF9F5] shrink-0"
+                                    >
+                                      <Sparkles className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                  {isDuplicateSku && (
+                                    <span className="text-[10px] font-sans text-red-600">SKU repetido</span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </TableCell>
 
                           {/* Stock */}

@@ -22,7 +22,7 @@ import { ProductCollectionSubmodule } from "./product-collection-submodule";
 import { ProductConfigSubmodule } from "./product-config-submodule";
 import { ProductSeoSubmodule } from "./product-seo-submodule";
 import { ApiError } from "@/lib/api/errors";
-import { generateUniqueSku } from "../utils/sku-generator";
+import { createSkuBatchAllocator } from "../utils/sku-generator";
 import { calculateAutomaticBasePrice, getSizeLineMode, getStyleExactPrice, isSharedGenderStyle } from "../utils/price-calculator";
 import {
   getAvailableSizesByStyle,
@@ -235,6 +235,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
     bulkUpdateStock,
     bulkUpdateAvailability,
     regenerateAllSkus,
+    generateSkuForVariant,
   } = useVariantMatrix(
     initialData?.sizes ?? ["S", "M", "L"],
     initialData?.colors ?? [
@@ -444,6 +445,23 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
               unique.push(v);
             }
           }
+          const reservedSkus = new Set<string>(
+            unique.map((v) => v.sku.trim()).filter(Boolean)
+          );
+          const allocateMissingSku = createSkuBatchAllocator(reservedSkus);
+
+          // Verifica que no haya SKUs repetidos (case-insensitive) en las variantes editadas manualmente
+          const seenSkuKeys = new Set<string>();
+          for (const v of unique) {
+            const trimmed = v.sku.trim();
+            if (!trimmed) continue;
+            const key = trimmed.toUpperCase();
+            if (seenSkuKeys.has(key)) {
+              throw new Error(`El SKU '${trimmed}' está repetido en dos variantes. Modifícalo o usa "Autogenerar SKUs".`);
+            }
+            seenSkuKeys.add(key);
+          }
+
           return unique.map((v) => ({
             id: v.id && isGuid(v.id) && initialVariantIds.has(v.id) ? v.id : null,
             size: v.size,
@@ -455,7 +473,16 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             primaryHex: v.primaryHex || v.colorHex,
             secondaryHex: v.secondaryHex ?? null,
             isCombined: Boolean(v.isCombined),
-            sku: v.sku.trim() || generateUniqueSku(v.size, v.colorName, v.styleName, v.materialName),
+            sku:
+              v.sku.trim() ||
+              allocateMissingSku({
+                categoryName: selectedCategoryNames[0],
+                productName: name,
+                size: v.size,
+                colorName: v.colorName,
+                styleName: v.styleName,
+                materialName: v.materialName,
+              }),
             stock: Number(v.stock),
             price: v.price != null && !isNaN(Number(v.price)) ? Number(v.price) : null,
             image: v.image,
@@ -694,6 +721,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
             onAddMaterial={addMaterial}
             onRemoveMaterial={removeMaterial}
             onUpdateVariant={updateVariant}
+            onGenerateSkuForVariant={generateSkuForVariant}
             onBulkUpdateStock={bulkUpdateStock}
             onBulkUpdateAvailability={bulkUpdateAvailability}
             onRegenerateAllSkus={regenerateAllSkus}

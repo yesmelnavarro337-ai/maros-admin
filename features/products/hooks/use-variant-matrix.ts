@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ProductColor, ProductVariant } from "../types";
 import { DEFAULT_VARIANT_STOCK } from "../types";
-import { buildSku, createSkuBatchAllocator, processInChunks } from "../utils/sku-generator";
+import { createSkuBatchAllocator, processInChunks } from "../utils/sku-generator";
 import { getSizeSurcharge, getStyleExactPrice } from "../utils/price-calculator";
 import { isInfantilStyleName, type SizeLineMode } from "../utils/size-helpers";
 
@@ -38,10 +38,26 @@ function regenerateVariants(
   const styleList = styles.length > 0 ? styles : [undefined];
   const materialList = materials.length > 0 ? materials : [undefined];
 
-  return sizes.flatMap((size) =>
-    colors.flatMap((color) =>
-      styleList.flatMap((styleName) =>
-        materialList.map((materialName) => {
+  // Primer paso: emparejar variantes existentes y reservar sus SKUs únicos (case-insensitive)
+  // para que ninguna variante nueva (ni una existente sin SKU o duplicada) pueda colisionar.
+  const usedSkus = new Set<string>();
+  const matchedPairs: Array<{
+    found?: ProductVariant;
+    size: string;
+    color: ProductColor;
+    styleName?: string;
+    materialName?: string;
+    primaryHex: string;
+    secondaryHex: string | null;
+    isCombined: boolean;
+    sizedPrice?: number;
+    preservedSku?: string;
+  }> = [];
+
+  for (const size of sizes) {
+    for (const color of colors) {
+      for (const styleName of styleList) {
+        for (const materialName of materialList) {
           const found = existing.find(
             (v) =>
               v.size === size &&
@@ -52,8 +68,6 @@ function regenerateVariants(
           const primaryHex = color.primaryHex || color.hex || "#000000";
           const secondaryHex = color.secondaryHex || null;
           const isCombined = Boolean(color.isCombined);
-          // Recargo por rango de talla: juvenil infantil (10-16) o talla > L (XL, 2XL, 3XL).
-          // En modo mixed, el recargo se aplica según el tipo de talla (infantil vs adulto)
           const isInfantilSize = sizeLineMode === "infantil"
             ? true
             : sizeLineMode === "mixed"
@@ -63,45 +77,77 @@ function regenerateVariants(
           const modelBase = resolveStyleBasePrice(styleName, stylePrices, basePrice);
           const sizedPrice = modelBase > 0 ? modelBase + surcharge : (surcharge > 0 && basePrice > 0 ? basePrice + surcharge : undefined);
 
-          if (found) {
-            return {
-              ...found,
-              colorHex: primaryHex,
-              primaryHex,
-              secondaryHex,
-              isCombined,
-              styleName: styleName ?? found.styleName ?? null,
-              materialName: materialName ?? found.materialName ?? null,
-              price: sizedPrice ?? found.price,
-            };
+          let preservedSku: string | undefined;
+          const trimmedSku = found?.sku?.trim();
+          if (trimmedSku) {
+            const key = trimmedSku.toUpperCase();
+            if (!usedSkus.has(key)) {
+              usedSkus.add(key);
+              preservedSku = trimmedSku;
+            }
           }
 
-          return {
-            id: `${size}-${color.name}-${styleName || "std"}-${materialName || "std"}-${Math.random().toString(36).slice(2, 7)}`,
+          matchedPairs.push({
+            found,
             size,
-            colorName: color.name,
-            colorHex: primaryHex,
-            styleName: styleName ?? null,
-            materialName: materialName ?? null,
+            color,
+            styleName,
+            materialName,
             primaryHex,
             secondaryHex,
             isCombined,
-            sku: buildSku({
-              categoryName: skuContext.categoryName,
-              productName: skuContext.productName,
-              size,
-              colorName: color.name,
-              styleName,
-              materialName,
-            }),
-            stock: DEFAULT_VARIANT_STOCK,
-            price: sizedPrice,
-            image: undefined,
-          };
-        })
-      )
-    )
-  );
+            sizedPrice,
+            preservedSku,
+          });
+        }
+      }
+    }
+  }
+
+  const allocate = createSkuBatchAllocator(usedSkus);
+
+  return matchedPairs.map((entry) => {
+    const sku =
+      entry.preservedSku ??
+      allocate({
+        categoryName: skuContext.categoryName,
+        productName: skuContext.productName,
+        size: entry.size,
+        colorName: entry.color.name,
+        styleName: entry.styleName,
+        materialName: entry.materialName,
+      });
+
+    if (entry.found) {
+      return {
+        ...entry.found,
+        colorHex: entry.primaryHex,
+        primaryHex: entry.primaryHex,
+        secondaryHex: entry.secondaryHex,
+        isCombined: entry.isCombined,
+        styleName: entry.styleName ?? entry.found.styleName ?? null,
+        materialName: entry.materialName ?? entry.found.materialName ?? null,
+        sku,
+        price: entry.sizedPrice ?? entry.found.price,
+      };
+    }
+
+    return {
+      id: `${entry.size}-${entry.color.name}-${entry.styleName || "std"}-${entry.materialName || "std"}-${Math.random().toString(36).slice(2, 7)}`,
+      size: entry.size,
+      colorName: entry.color.name,
+      colorHex: entry.primaryHex,
+      styleName: entry.styleName ?? null,
+      materialName: entry.materialName ?? null,
+      primaryHex: entry.primaryHex,
+      secondaryHex: entry.secondaryHex,
+      isCombined: entry.isCombined,
+      sku,
+      stock: DEFAULT_VARIANT_STOCK,
+      price: entry.sizedPrice,
+      image: undefined,
+    };
+  });
 }
 
 export function useVariantMatrix(
@@ -425,23 +471,22 @@ export function useVariantMatrix(
   }, []);
 
   const generateSkuForVariant = useCallback((id: string) => {
-    setVariants((prev) =>
-      prev.map((v) =>
-        v.id === id
-          ? {
-              ...v,
-              sku: buildSku({
-                categoryName: skuContextRef.current.categoryName,
-                productName: skuContextRef.current.productName,
-                size: v.size,
-                colorName: v.colorName,
-                styleName: v.styleName,
-                materialName: v.materialName,
-              }),
-            }
-          : v
-      )
-    );
+    manualSkuIdsRef.current.delete(id);
+    setVariants((prev) => {
+      const target = prev.find((v) => v.id === id);
+      if (!target) return prev;
+      const otherSkus = prev.filter((v) => v.id !== id).map((v) => v.sku);
+      const allocate = createSkuBatchAllocator(otherSkus);
+      const nextSku = allocate({
+        categoryName: skuContextRef.current.categoryName,
+        productName: skuContextRef.current.productName,
+        size: target.size,
+        colorName: target.colorName,
+        styleName: target.styleName,
+        materialName: target.materialName,
+      });
+      return prev.map((v) => (v.id === id ? { ...v, sku: nextSku } : v));
+    });
   }, []);
 
   return {
