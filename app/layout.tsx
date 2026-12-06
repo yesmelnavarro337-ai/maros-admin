@@ -15,7 +15,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://maros-admin2.vercel.app"),
+  metadataBase: new URL("https://marosadmin.vercel.app"),
   title: "Maro's Pijamas — Panel Administrativo",
   description: "Panel de control y gestión oficial de Maro's Pijamas",
   icons: {
@@ -37,7 +37,7 @@ export default function RootLayout({
     <html lang="es">
       <body className={`${inter.variable} ${playfair.variable} font-sans antialiased`}>
         {children}
-          <Toaster position="top-right" />
+        <Toaster position="top-right" />
       </body>
     </html>
   );
